@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Auth App</title>
+  <style>
+    body { font-family: Arial, sans-serif; background: #eef2f7; margin: 0; padding: 30px 16px; }
+    .card { max-width: 380px; margin: 0 auto 16px; background: #fff; padding: 20px;
+            border-radius: 10px; box-shadow: 0 2px 8px rgba(0,0,0,.1); }
+    h2 { margin-top: 0; }
+    input { width: 100%; padding: 10px; margin-bottom: 10px; box-sizing: border-box;
+            border: 1px solid #9ca3af; border-radius: 6px; }
+    button { padding: 10px 16px; border: none; border-radius: 6px; background: #2563eb;
+             color: #fff; cursor: pointer; }
+    #message { text-align: center; min-height: 1.4em; }
+    .hidden { display: none; }
+  </style>
+</head>
+<body>
+  <p id="message"></p>
+
+  <div id="guest">
+    <div class="card">
+      <h2>Register</h2>
+      <form id="register-form">
+        <input type="text" name="name" placeholder="Name" required>
+        <input type="email" name="email" placeholder="Email" required>
+        <input type="password" name="password" placeholder="Password (min 6)" required>
+        <button type="submit">Register</button>
+      </form>
+    </div>
+    <div class="card">
+      <h2>Login</h2>
+      <form id="login-form">
+        <input type="email" name="email" placeholder="Email" required>
+        <input type="password" name="password" placeholder="Password" required>
+        <button type="submit">Login</button>
+      </form>
+    </div>
+  </div>
+
+  <div id="member" class="card hidden">
+    <h2 id="welcome"></h2>
+    <p id="details"></p>
+    <button id="logout-btn">Logout</button>
+  </div>
+
+  <script>
+    const message = document.getElementById("message");
+    const guest = document.getElementById("guest");
+    const member = document.getElementById("member");
+
+    async function api(url, method, body) {
+      const res = await fetch(url, {
+        method,
+        headers: { "Content-Type": "application/json" },
+        body: body ? JSON.stringify(body) : undefined,
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Request failed");
+      return data;
+    }
+
+    function showMember(user) {
+      document.getElementById("welcome").textContent = "Welcome, " + user.name + "!";
+      document.getElementById("details").textContent = "Logged in as " + user.email;
+      guest.classList.add("hidden");
+      member.classList.remove("hidden");
+    }
+
+    function showGuest() {
+      member.classList.add("hidden");
+      guest.classList.remove("hidden");
+    }
+
+    function formData(form) {
+      return Object.fromEntries(new FormData(form).entries());
+    }
+
+    document.getElementById("register-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      try {
+        const data = await api("/api/auth/register", "POST", formData(e.target));
+        message.textContent = "Registered successfully";
+        showMember(data.user);
+      } catch (err) { message.textContent = err.message; }
+    });
+
+    document.getElementById("login-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      try {
+        const data = await api("/api/auth/login", "POST", formData(e.target));
+        message.textContent = "Login successful";
+        showMember(data.user);
+      } catch (err) { message.textContent = err.message; }
+    });
+
+    document.getElementById("logout-btn").addEventListener("click", async () => {
+      await api("/api/auth/logout", "POST");
+      message.textContent = "You have been logged out";
+      showGuest();
+    });
+
+    // If the cookie is still valid, stay logged in after a page refresh
+    api("/api/auth/me", "GET").then((d) => showMember(d.user)).catch(showGuest);
+  </script>
+</body>
+</html>
